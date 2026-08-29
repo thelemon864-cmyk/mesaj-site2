@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; max-width: 800px; margin: 40px auto; padding: 20px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); }
+    h1, h2, h3 { margin-top: 0; color: #f8fafc; }
+    input { background: #0f172a; border: 1px solid #334155; color: #fff; padding: 12px; border-radius: 8px; font-size: 16px; width: 100%; margin-bottom: 12px; }
+    button { background: #2563eb; color: #fff; border: 0; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 15px; }
+    button:hover { background: #1d4ed8; }
+    .btn-green { background: #10b981; }
+    .btn-green:hover { background: #059669; }
+    .link-row { background: #0f172a; padding: 12px; border-radius: 8px; margin: 8px 0; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }
+    .link-url { font-family: monospace; color: #38bdf8; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #334155; padding: 12px; text-align: left; }
+    th { color: #94a3b8; background: #0f172a; }
+    #panel { display: none; }
+    .err-msg { color: #f87171; font-weight: bold; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<div id="loginSection" class="card">
+  <h2>Admin Girişi</h2>
+  <form id="loginForm" onsubmit="handleLogin(event)">
+    <input type="password" id="passInput" placeholder="Şifrenizi girin (Varsayılan: 1234)" required autocomplete="current-password">
+    <button type="submit" style="width: 100%;">Giriş Yap</button>
+  </form>
+  <p id="loginErr" class="err-msg"></p>
+</div>
+
+<div id="panel">
+  <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+    <h2 style="margin:0;">Yönetim Paneli</h2>
+    <div>
+      <button class="btn-green" onclick="createNewLink()">+ Yeni Link Oluştur</button>
+      <button onclick="loadData()">Yenile</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Oluşturulan Linkler</h3>
+    <div id="linksList">Yükleniyor...</div>
+  </div>
+
+  <div class="card">
+    <h3>Gelen Mesajlar</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Link Kodu</th>
+          <th>Mesaj</th>
+          <th>Tarih</th>
+        </tr>
+      </thead>
+      <tbody id="msgsList">
+        <tr><td colspan="3">Yükleniyor...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+async function handleLogin(e) {
+  e.preventDefault();
+  const password = document.getElementById('passInput').value;
+  const errP = document.getElementById('loginErr');
+  errP.textContent = '';
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      document.getElementById('loginSection').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      loadData();
+    } else {
+      errP.textContent = data.error || 'Şifre hatalı!';
+    }
+  } catch (err) {
+    errP.textContent = 'Sunucuya bağlanılamadı!';
+  }
+}
+
+async function createNewLink() {
+  try {
+    const res = await fetch('/api/links', { 
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      loadData();
+    } else {
+      alert('Link oluşturulamadı: ' + (data.error || 'Bilinmeyen hata'));
+    }
+  } catch(e) {
+    alert('Sunucu ile iletişim hatası oluştu!');
+  }
+}
+
+async function loadData() {
+  try {
+    const resL = await fetch('/api/links');
+    const links = await resL.json();
+    const linksDiv = document.getElementById('linksList');
+
+    if (!Array.isArray(links) || links.length === 0) {
+      linksDiv.innerHTML = '<p style="color:#94a3b8;">Henüz hiç link yok. Yukarıdaki butonla oluşturabilirsiniz.</p>';
+    } else {
+      linksDiv.innerHTML = links.map(l => {
+        const fullUrl = location.origin + '/m/' + l.code;
+        return `
+          <div class="link-row">
+            <span class="link-url">${fullUrl}</span>
+            <button onclick="navigator.clipboard.writeText('${fullUrl}'); alert('Link kopyalandı!')">Kopyala</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const resM = await fetch('/api/messages');
+    const msgs = await resM.json();
+    const msgsTbody = document.getElementById('msgsList');
+
+    if (!Array.isArray(msgs) || msgs.length === 0) {
+      msgsTbody.innerHTML = '<tr><td colspan="3" style="color:#94a3b8; text-align:center;">Henüz mesaj yok.</td></tr>';
+    } else {
+      msgsTbody.innerHTML = msgs.map(m => `
+        <tr>
+          <td><b style="color:#38bdf8;">/m/${m.code}</b></td>
+          <td style="word-break: break-word;">${escapeHtml(m.message)}</td>
+          <td style="color:#94a3b8; font-size:13px;">${m.created_at}</td>
+        </tr>
+      `).join('');
+    }
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+
+</body>
+</html>

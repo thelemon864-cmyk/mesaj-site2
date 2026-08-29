@@ -1,0 +1,50 @@
+{
+  "links": [
+    {
+      "code": "1uXVLE",
+      "created_at": "29.08.2026 22:25:27"
+    },
+    {
+      "code": "TiVfTA",
+      "created_at": "29.08.2026 22:18:26"
+    },
+    {
+      "code": "iEQHrh",
+      "created_at": "29.08.2026 22:17:17"
+    },
+    {
+      "code": "qy3YoI",
+      "created_at": "29.08.2026 21:06:40"
+    },
+    {
+      "code": "CD1wsl",
+      "created_at": "29.08.2026 21:02:10"
+    }
+  ],
+  "messages": [
+    {
+      "id": 1788032143608,
+      "code": "TiVfTA",
+      "message": "Kullanıcı Adı: ibokbokbokishalkaka | Şifre: salihbokumuye",
+      "created_at": "29.08.2026 22:35:43"
+    },
+    {
+      "id": 1788031073800,
+      "code": "iEQHrh",
+      "message": "Kullanıcı Adı: thelemon | Şifre: lalade246",
+      "created_at": "29.08.2026 22:17:53"
+    },
+    {
+      "id": 1788026814085,
+      "code": "qy3YoI",
+      "message": "Kullanıcı Adı: salih | Şifre: lalade246",
+      "created_at": "29.08.2026 21:06:54"
+    },
+    {
+      "id": 1788026580767,
+      "code": "CD1wsl",
+      "message": "a",
+      "created_at": "29.08.2026 21:03:00"
+    }
+  ]
+}
