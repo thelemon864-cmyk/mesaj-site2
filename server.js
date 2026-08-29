@@ -5,7 +5,7 @@ const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'lalade246';
 
 const DATA_FILE = path.join(__dirname, 'data.json');
 
@@ -126,6 +126,6 @@ app.get('/m/:code', (req, res) => {
 app.listen(PORT, () => {
   console.log('\n========================================');
   console.log(` SİTE AKTİF: http://localhost:${PORT}`);
-  console.log(` ADMIN ŞİFRESİ: 1234`);
+  console.log(` ADMIN ŞİFRESİ: lalade246`);
   console.log('========================================\n');
 });
