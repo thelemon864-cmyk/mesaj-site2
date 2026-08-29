@@ -9,25 +9,28 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'lalade246';
 
 const DATA_FILE = path.join(__dirname, 'data.json');
 
+// Vercel gibi read-only ortamlarda sistemin çökmemesi için RAM üzerinde geçici bellek tutucu
+let memoryData = { links: [], messages: [] };
+
 function loadData() {
   if (!fs.existsSync(DATA_FILE)) {
-    const initial = { links: [], messages: [] };
-    fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
-    return initial;
+    return memoryData;
   }
   try {
     const content = fs.readFileSync(DATA_FILE, 'utf8');
-    return JSON.parse(content);
+    memoryData = JSON.parse(content);
+    return memoryData;
   } catch (e) {
-    return { links: [], messages: [] };
+    return memoryData;
   }
 }
 
 function saveData(data) {
+  memoryData = data;
   try {
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
   } catch (e) {
-    console.error("Kaydetme hatası:", e);
+    console.log("Not: Canlı ortamda (Vercel) dosya sistemine yazma kısıtlı olduğu için veriler RAM üzerinde işlendi.");
   }
 }
 
@@ -76,6 +79,25 @@ app.post('/api/links', (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Sunucu hatası' });
+  }
+});
+
+// --- EKLENEN SİLME ENDPOİNT'İ ---
+app.delete('/api/links/:code', (req, res) => {
+  try {
+    const { code } = req.params;
+    const data = loadData();
+    
+    if (!data.links) data.links = [];
+    
+    // Seçilen linki diziden çıkarıyoruz
+    data.links = data.links.filter(l => l.code !== code);
+    
+    saveData(data);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Link silinirken hata oluştu' });
   }
 });
 
