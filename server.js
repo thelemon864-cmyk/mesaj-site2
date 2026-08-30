@@ -1,32 +1,13 @@
 const express = require('express');
 const path = require('path');
-const fs = require('fs');
 const app = express();
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const DB_FILE = path.join(__dirname, 'db.json');
-
-// Veritabanı dosyasını okuma fonksiyonu
-function readData() {
-  if (!fs.existsSync(DB_FILE)) {
-    const defaultData = { links: [], messages: [] };
-    fs.writeFileSync(DB_FILE, JSON.stringify(defaultData, null, 2));
-    return defaultData;
-  }
-  try {
-    const data = fs.readFileSync(DB_FILE, 'utf8');
-    return JSON.parse(data);
-  } catch (e) {
-    return { links: [], messages: [] };
-  }
-}
-
-// Veritabanı dosyasına yazma fonksiyonu
-function saveData(data) {
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
-}
+// Serverless uyumlu bellek içi depolama
+global.links = global.links || [];
+global.messages = global.messages || [];
 
 const ADMIN_PASS = 'lalade246';
 
@@ -41,53 +22,57 @@ app.post('/api/login', (req, res) => {
 
 // 2. LİNKLERİ GETİR
 app.get('/api/links', (req, res) => {
-  const db = readData();
-  res.json(db.links);
+  res.json(global.links);
 });
 
 // 3. YENİ LİNK OLUŞTUR
 app.post('/api/links/create', (req, res) => {
-  const db = readData();
-  const code = Math.random().toString(36).substring(2, 8);
-  const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
-  db.links.push(newLink);
-  saveData(db);
-  res.json(newLink);
+  try {
+    const code = Math.random().toString(36).substring(2, 8);
+    const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
+    global.links.push(newLink);
+    return res.json(newLink);
+  } catch (err) {
+    return res.status(500).json({ error: 'Link oluşturulamadı' });
+  }
 });
 
 // 4. LİNK SİL
 app.delete('/api/links/:code', (req, res) => {
-  const { code } = req.params;
-  const db = readData();
-  db.links = db.links.filter(l => l.code !== code);
-  saveData(db);
-  res.json({ success: true });
+  try {
+    const { code } = req.params;
+    global.links = global.links.filter(l => l.code !== code);
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Silinemedi' });
+  }
 });
 
 // 5. MESAJLARI GETİR
 app.get('/api/messages', (req, res) => {
-  const db = readData();
-  res.json(db.messages);
+  res.json(global.messages);
 });
 
 // 6. MESAJ GÖNDER (/m/:code)
 app.post('/api/messages/:code', (req, res) => {
-  const { code } = req.params;
-  const { message } = req.body;
-  
-  if (!message) {
-    return res.status(400).json({ error: 'Mesaj boş olamaz' });
-  }
+  try {
+    const { code } = req.params;
+    const { message } = req.body;
+    
+    if (!message) {
+      return res.status(400).json({ error: 'Mesaj boş olamaz' });
+    }
 
-  const db = readData();
-  const newMsg = {
-    code,
-    message,
-    created_at: new Date().toLocaleString('tr-TR')
-  };
-  db.messages.push(newMsg);
-  saveData(db);
-  res.json({ success: true });
+    const newMsg = {
+      code,
+      message,
+      created_at: new Date().toLocaleString('tr-TR')
+    };
+    global.messages.push(newMsg);
+    return res.json({ success: true, ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Mesaj gönderilemedi' });
+  }
 });
 
 // 7. MESAJ SAYFASI YÖNLENDİRMESİ (/m/:code)
