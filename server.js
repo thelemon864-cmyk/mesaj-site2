@@ -7,14 +7,16 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const ADMIN_PASS = 'lalade246';
 
-// Upstash Redis Bağlantı Bilgileri (Vercel Environment Variables üzerinden alınır)
+// Bellek içi yedek depo (Yedekleme için)
+let fallbackLinks = [];
+let fallbackMessages = [];
+
 const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 
 // Redis REST API Yardımcı Fonksiyonu
 async function redis(command, ...args) {
   if (!UPSTASH_URL || !UPSTASH_TOKEN) {
-    console.warn("Upstash Değişkenleri Tanımlı Değil!");
     return null;
   }
   try {
@@ -40,66 +42,93 @@ app.post('/api/login', (req, res) => {
 
 // 2. LİNKLERİ GETİR
 app.get('/api/links', async (req, res) => {
-  const data = await redis('GET', 'links');
-  const links = data ? JSON.parse(data) : [];
-  res.json(links);
+  try {
+    const data = await redis('GET', 'links');
+    if (data !== null) {
+      return res.json(JSON.parse(data || '[]'));
+    }
+  } catch (e) {}
+  res.json(fallbackLinks);
 });
 
 // 3. YENİ LİNK OLUŞTUR
 app.post('/api/links/create', async (req, res) => {
-  const data = await redis('GET', 'links');
-  let links = data ? JSON.parse(data) : [];
+  try {
+    const code = Math.random().toString(36).substring(2, 8);
+    const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
 
-  const code = Math.random().toString(36).substring(2, 8);
-  const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
-  
-  links.push(newLink);
-  await redis('SET', 'links', JSON.stringify(links));
+    // Önce Redis'e yazmayı dene
+    const data = await redis('GET', 'links');
+    let links = data ? JSON.parse(data) : fallbackLinks;
+    links.push(newLink);
+    fallbackLinks = links;
 
-  res.json(newLink);
+    await redis('SET', 'links', JSON.stringify(links));
+
+    return res.json(newLink);
+  } catch (err) {
+    return res.status(500).json({ error: 'Link oluşturma hatası' });
+  }
 });
 
 // 4. LİNK SİL
 app.delete('/api/links/:code', async (req, res) => {
-  const { code } = req.params;
-  const data = await redis('GET', 'links');
-  let links = data ? JSON.parse(data) : [];
+  try {
+    const { code } = req.params;
+    
+    const data = await redis('GET', 'links');
+    let links = data ? JSON.parse(data) : fallbackLinks;
 
-  links = links.filter(l => l.code !== code);
-  await redis('SET', 'links', JSON.stringify(links));
+    links = links.filter(l => l.code !== code);
+    fallbackLinks = links;
 
-  res.json({ success: true });
+    await redis('SET', 'links', JSON.stringify(links));
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Silme hatası' });
+  }
 });
 
 // 5. MESAJLARI GETİR
 app.get('/api/messages', async (req, res) => {
-  const data = await redis('GET', 'messages');
-  const messages = data ? JSON.parse(data) : [];
-  res.json(messages);
+  try {
+    const data = await redis('GET', 'messages');
+    if (data !== null) {
+      return res.json(JSON.parse(data || '[]'));
+    }
+  } catch (e) {}
+  res.json(fallbackMessages);
 });
 
 // 6. MESAJ GÖNDER (/m/:code)
 app.post('/api/messages/:code', async (req, res) => {
-  const { code } = req.params;
-  const { message } = req.body;
-  
-  if (!message) {
-    return res.status(400).json({ error: 'Mesaj boş olamaz' });
+  try {
+    const { code } = req.params;
+    const { message } = req.body;
+    
+    if (!message) {
+      return res.status(400).json({ error: 'Mesaj boş olamaz' });
+    }
+
+    const data = await redis('GET', 'messages');
+    let messages = data ? JSON.parse(data) : fallbackMessages;
+
+    const newMsg = {
+      code,
+      message,
+      created_at: new Date().toLocaleString('tr-TR')
+    };
+
+    messages.push(newMsg);
+    fallbackMessages = messages;
+
+    await redis('SET', 'messages', JSON.stringify(messages));
+
+    return res.json({ success: true, ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Mesaj hatası' });
   }
-
-  const data = await redis('GET', 'messages');
-  let messages = data ? JSON.parse(data) : [];
-
-  const newMsg = {
-    code,
-    message,
-    created_at: new Date().toLocaleString('tr-TR')
-  };
-  
-  messages.push(newMsg);
-  await redis('SET', 'messages', JSON.stringify(messages));
-
-  res.json({ success: true, ok: true });
 });
 
 // 7. MESAJ SAYFASI YÖNLENDİRMESİ (/m/:code)
