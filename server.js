@@ -63,6 +63,12 @@ app.post('/api/messages/:code', (req, res) => {
   res.json({ success: true });
 });
 
+// 7. MESAJ SAYFASI YÖNLENDİRMESİ (/m/:code)
+// /m/kod şeklinde girildiğinde public/message.html dosyasını açar
+app.get('/m/:code', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'message.html'));
+});
+
 // Local ve Vercel Port Ayarı
 const PORT = process.env.PORT || 3000;
 if (process.env.NODE_ENV !== 'production') {
