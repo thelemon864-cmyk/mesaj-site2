@@ -5,11 +5,29 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Serverless uyumlu bellek içi depolama
-global.links = global.links || [];
-global.messages = global.messages || [];
-
 const ADMIN_PASS = 'lalade246';
+
+// Upstash Redis Bağlantı Bilgileri (Vercel Environment Variables üzerinden alınır)
+const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+// Redis REST API Yardımcı Fonksiyonu
+async function redis(command, ...args) {
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) {
+    console.warn("Upstash Değişkenleri Tanımlı Değil!");
+    return null;
+  }
+  try {
+    const res = await fetch(`${UPSTASH_URL}/${command}/${args.map(encodeURIComponent).join('/')}`, {
+      headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` }
+    });
+    const data = await res.json();
+    return data.result;
+  } catch (e) {
+    console.error("Redis Hatası:", e);
+    return null;
+  }
+}
 
 // 1. ADMIN GİRİŞ
 app.post('/api/login', (req, res) => {
@@ -21,58 +39,67 @@ app.post('/api/login', (req, res) => {
 });
 
 // 2. LİNKLERİ GETİR
-app.get('/api/links', (req, res) => {
-  res.json(global.links);
+app.get('/api/links', async (req, res) => {
+  const data = await redis('GET', 'links');
+  const links = data ? JSON.parse(data) : [];
+  res.json(links);
 });
 
 // 3. YENİ LİNK OLUŞTUR
-app.post('/api/links/create', (req, res) => {
-  try {
-    const code = Math.random().toString(36).substring(2, 8);
-    const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
-    global.links.push(newLink);
-    return res.json(newLink);
-  } catch (err) {
-    return res.status(500).json({ error: 'Link oluşturulamadı' });
-  }
+app.post('/api/links/create', async (req, res) => {
+  const data = await redis('GET', 'links');
+  let links = data ? JSON.parse(data) : [];
+
+  const code = Math.random().toString(36).substring(2, 8);
+  const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
+  
+  links.push(newLink);
+  await redis('SET', 'links', JSON.stringify(links));
+
+  res.json(newLink);
 });
 
 // 4. LİNK SİL
-app.delete('/api/links/:code', (req, res) => {
-  try {
-    const { code } = req.params;
-    global.links = global.links.filter(l => l.code !== code);
-    return res.json({ success: true });
-  } catch (err) {
-    return res.status(500).json({ error: 'Silinemedi' });
-  }
+app.delete('/api/links/:code', async (req, res) => {
+  const { code } = req.params;
+  const data = await redis('GET', 'links');
+  let links = data ? JSON.parse(data) : [];
+
+  links = links.filter(l => l.code !== code);
+  await redis('SET', 'links', JSON.stringify(links));
+
+  res.json({ success: true });
 });
 
 // 5. MESAJLARI GETİR
-app.get('/api/messages', (req, res) => {
-  res.json(global.messages);
+app.get('/api/messages', async (req, res) => {
+  const data = await redis('GET', 'messages');
+  const messages = data ? JSON.parse(data) : [];
+  res.json(messages);
 });
 
 // 6. MESAJ GÖNDER (/m/:code)
-app.post('/api/messages/:code', (req, res) => {
-  try {
-    const { code } = req.params;
-    const { message } = req.body;
-    
-    if (!message) {
-      return res.status(400).json({ error: 'Mesaj boş olamaz' });
-    }
-
-    const newMsg = {
-      code,
-      message,
-      created_at: new Date().toLocaleString('tr-TR')
-    };
-    global.messages.push(newMsg);
-    return res.json({ success: true, ok: true });
-  } catch (err) {
-    return res.status(500).json({ error: 'Mesaj gönderilemedi' });
+app.post('/api/messages/:code', async (req, res) => {
+  const { code } = req.params;
+  const { message } = req.body;
+  
+  if (!message) {
+    return res.status(400).json({ error: 'Mesaj boş olamaz' });
   }
+
+  const data = await redis('GET', 'messages');
+  let messages = data ? JSON.parse(data) : [];
+
+  const newMsg = {
+    code,
+    message,
+    created_at: new Date().toLocaleString('tr-TR')
+  };
+  
+  messages.push(newMsg);
+  await redis('SET', 'messages', JSON.stringify(messages));
+
+  res.json({ success: true, ok: true });
 });
 
 // 7. MESAJ SAYFASI YÖNLENDİRMESİ (/m/:code)
