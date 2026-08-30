@@ -111,7 +111,8 @@ async function sendMessage() {
     });
     const data = await res.json();
 
-    if (res.ok && data.ok) {
+    // Düzeltilen Kısım: res.ok ve data.success kontrolü yapılıyor
+    if (res.ok && (data.success || data.ok)) {
       input1.value = '';
       input2.value = '';
       status.className = 'success';
