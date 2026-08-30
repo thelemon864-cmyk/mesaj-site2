@@ -10,14 +10,19 @@ const ADMIN_PASS = 'lalade246';
 const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 
-// Upstash REST API Çağrısı (POST yöntemi ile güvenli veri transferi)
+// Zaman aşımlı güvenli Redis isteği (Max 2000ms bekler, kilitlenmeyi önler)
 async function redis(command, key, value = null) {
   if (!UPSTASH_URL || !UPSTASH_TOKEN) return null;
+  
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2000);
+
   try {
     let url = `${UPSTASH_URL}/${command}/${key}`;
     let options = {
       headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: controller.signal
     };
 
     if (command === 'SET' && value !== null) {
@@ -26,10 +31,12 @@ async function redis(command, key, value = null) {
     }
 
     const res = await fetch(url, options);
+    clearTimeout(timeoutId);
     const data = await res.json();
     return data.result;
   } catch (e) {
-    console.error("Redis İşlem Hatası:", e);
+    clearTimeout(timeoutId);
+    console.error("Redis İşlem Zaman Aşımı/Hata:", e.name);
     return null;
   }
 }
@@ -45,60 +52,65 @@ app.post('/api/login', (req, res) => {
 
 // 2. LİNKLERİ GETİR
 app.get('/api/links', async (req, res) => {
-  const data = await redis('GET', 'app_links');
-  let links = [];
   try {
-    if (data) links = typeof data === 'string' ? JSON.parse(data) : data;
-  } catch (e) {
-    links = [];
-  }
-  res.json(links);
+    const data = await redis('GET', 'app_links');
+    if (data) {
+      const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+      return res.json(parsed);
+    }
+  } catch (e) {}
+  res.json([]);
 });
 
 // 3. YENİ LİNK OLUŞTUR
 app.post('/api/links/create', async (req, res) => {
-  const data = await redis('GET', 'app_links');
-  let links = [];
-  try {
-    if (data) links = typeof data === 'string' ? JSON.parse(data) : data;
-  } catch (e) {
-    links = [];
-  }
-
   const code = Math.random().toString(36).substring(2, 8);
   const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
-  links.push(newLink);
 
-  await redis('SET', 'app_links', JSON.stringify(links));
-  res.json(newLink);
+  try {
+    const data = await redis('GET', 'app_links');
+    let links = [];
+    if (data) {
+      links = typeof data === 'string' ? JSON.parse(data) : data;
+    }
+    links.push(newLink);
+    
+    // Arka planda Redis'e kaydet (bekletme yapmadan yanıt dön)
+    redis('SET', 'app_links', JSON.stringify(links));
+  } catch (e) {
+    console.error("Link oluşturma Redis hatası", e);
+  }
+
+  // Butonun kilitlenmemesi için anında yanıt veriyoruz
+  return res.json(newLink);
 });
 
 // 4. LİNK SİL
 app.delete('/api/links/:code', async (req, res) => {
   const { code } = req.params;
-  const data = await redis('GET', 'app_links');
-  let links = [];
   try {
-    if (data) links = typeof data === 'string' ? JSON.parse(data) : data;
-  } catch (e) {
-    links = [];
-  }
-
-  links = links.filter(l => l.code !== code);
-  await redis('SET', 'app_links', JSON.stringify(links));
+    const data = await redis('GET', 'app_links');
+    let links = [];
+    if (data) {
+      links = typeof data === 'string' ? JSON.parse(data) : data;
+    }
+    links = links.filter(l => l.code !== code);
+    redis('SET', 'app_links', JSON.stringify(links));
+  } catch (e) {}
+  
   res.json({ success: true });
 });
 
 // 5. MESAJLARI GETİR
 app.get('/api/messages', async (req, res) => {
-  const data = await redis('GET', 'app_messages');
-  let messages = [];
   try {
-    if (data) messages = typeof data === 'string' ? JSON.parse(data) : data;
-  } catch (e) {
-    messages = [];
-  }
-  res.json(messages);
+    const data = await redis('GET', 'app_messages');
+    if (data) {
+      const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+      return res.json(parsed);
+    }
+  } catch (e) {}
+  res.json([]);
 });
 
 // 6. MESAJ GÖNDER (/m/:code)
@@ -110,22 +122,22 @@ app.post('/api/messages/:code', async (req, res) => {
     return res.status(400).json({ error: 'Mesaj boş olamaz' });
   }
 
-  const data = await redis('GET', 'app_messages');
-  let messages = [];
-  try {
-    if (data) messages = typeof data === 'string' ? JSON.parse(data) : data;
-  } catch (e) {
-    messages = [];
-  }
-
   const newMsg = {
     code,
     message,
     created_at: new Date().toLocaleString('tr-TR')
   };
-  messages.push(newMsg);
 
-  await redis('SET', 'app_messages', JSON.stringify(messages));
+  try {
+    const data = await redis('GET', 'app_messages');
+    let messages = [];
+    if (data) {
+      messages = typeof data === 'string' ? JSON.parse(data) : data;
+    }
+    messages.push(newMsg);
+    redis('SET', 'app_messages', JSON.stringify(messages));
+  } catch (e) {}
+
   res.json({ success: true, ok: true });
 });
 
