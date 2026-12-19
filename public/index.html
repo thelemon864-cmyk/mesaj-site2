@@ -27,7 +27,11 @@
     .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .msg { max-width: 78%; padding: 10px 14px; border-radius: 12px; background: #334155; align-self: flex-start; word-break: break-word; }
     .msg.mine { background: #2563eb; align-self: flex-end; }
-    .msg-meta { font-size: 11px; color: #cbd5e1; margin-bottom: 4px; display: flex; gap: 8px; justify-content: space-between; }
+    .msg-meta { font-size: 12px; color: #e2e8f0; margin-bottom: 4px; display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+    .msg-user { font-weight: 700; color: #60a5fa; }
+    .msg.mine .msg-user { color: #dbeafe; }
+    .msg-time { font-size: 11px; color: #94a3b8; }
+    .msg.mine .msg-time { color: #bfdbfe; }
     .chat-form { display: flex; gap: 8px; padding: 12px; background: #0f172a; border-top: 1px solid #334155; }
     .chat-form input { margin-bottom: 0; flex: 1; }
     .chat-form button { padding: 0 18px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
@@ -42,7 +46,7 @@
       <button class="tab" id="registerTab" onclick="switchMode('register')">Kayıt Ol</button>
     </div>
     <form id="authForm">
-      <input type="text" id="username" placeholder="Kullanıcı adı" required />
+      <input type="text" id="username" placeholder="Kullanıcı adı (sohbette görünecek)" required />
       <input type="password" id="password" placeholder="Şifre" required />
       <button class="btn" type="submit" id="authBtn">Giriş Yap</button>
     </form>
@@ -79,7 +83,7 @@
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value;
       const statusEl = document.getElementById('authStatus');
-      statusEl.textContent = '';
+      statusEl.textContent = 'İşlem yapılıyor...';
       statusEl.className = 'status';
 
       const endpoint = mode === 'login' ? '/api/login' : '/api/register';
@@ -107,8 +111,8 @@
           localStorage.setItem('chat_user', currentUser);
           openChat();
         }
-      } catch {
-        statusEl.textContent = 'Sunucuya ulaşılamadı.';
+      } catch (err) {
+        statusEl.textContent = 'Sunucu hatası: ' + err.message;
         statusEl.classList.add('error');
       }
     });
@@ -134,6 +138,8 @@
       try {
         const res = await fetch('/api/messages');
         const list = await res.json();
+        if (!Array.isArray(list)) return;
+
         const box = document.getElementById('messages');
         const wasAtBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 60;
 
@@ -144,7 +150,17 @@
 
           const meta = document.createElement('div');
           meta.className = 'msg-meta';
-          meta.textContent = `${m.username} • ${m.created_at || ''}`;
+
+          const userSpan = document.createElement('span');
+          userSpan.className = 'msg-user';
+          userSpan.textContent = m.username;
+
+          const timeSpan = document.createElement('span');
+          timeSpan.className = 'msg-time';
+          timeSpan.textContent = m.created_at || '';
+
+          meta.appendChild(userSpan);
+          meta.appendChild(timeSpan);
 
           const text = document.createElement('div');
           text.textContent = m.text;
