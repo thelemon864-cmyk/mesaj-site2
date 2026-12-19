@@ -1,150 +1,183 @@
-const express = require('express');
-const path = require('path');
-const app = express();
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7-C Grubu</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #1e293b; width: 100%; max-width: 400px; padding: 28px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .card h1 { text-align: center; font-size: 20px; margin-bottom: 18px; color: #60a5fa; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+    .tab { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #334155; color: #cbd5e1; cursor: pointer; font-weight: 600; }
+    .tab.active { background: #3b82f6; color: #fff; }
+    input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #475569; border-radius: 8px; background: #0f172a; color: #fff; outline: none; }
+    input:focus { border-color: #3b82f6; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #2563eb; }
+    .status { margin-top: 12px; font-size: 14px; text-align: center; min-height: 20px; }
+    .error { color: #f87171; }
+    .success { color: #4ade80; }
 
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+    .chat-wrap { display: none; width: 100%; max-width: 680px; height: 92vh; background: #1e293b; border-radius: 14px; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .chat-header { padding: 14px 18px; background: #0f172a; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .chat-header h2 { font-size: 16px; }
+    .logout-btn { background: #ef4444; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 12px; background: #334155; align-self: flex-start; word-break: break-word; }
+    .msg.mine { background: #2563eb; align-self: flex-end; }
+    .msg-meta { font-size: 11px; color: #cbd5e1; margin-bottom: 4px; display: flex; gap: 8px; justify-content: space-between; }
+    .chat-form { display: flex; gap: 8px; padding: 12px; background: #0f172a; border-top: 1px solid #334155; }
+    .chat-form input { margin-bottom: 0; flex: 1; }
+    .chat-form button { padding: 0 18px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
 
-const ADMIN_PASS = 'lalade246';
+  <div class="card" id="authCard">
+    <h1>7-C Sınıf Grubu</h1>
+    <div class="tabs">
+      <button class="tab active" id="loginTab" onclick="switchMode('login')">Giriş Yap</button>
+      <button class="tab" id="registerTab" onclick="switchMode('register')">Kayıt Ol</button>
+    </div>
+    <form id="authForm">
+      <input type="text" id="username" placeholder="Kullanıcı adı" required />
+      <input type="password" id="password" placeholder="Şifre" required />
+      <button class="btn" type="submit" id="authBtn">Giriş Yap</button>
+    </form>
+    <div class="status" id="authStatus"></div>
+  </div>
 
-// Bellek içi yedek depo (Yedekleme için)
-let fallbackLinks = [];
-let fallbackMessages = [];
+  <div class="chat-wrap" id="chatWrap">
+    <div class="chat-header">
+      <h2>7-C Grubu (<span id="currentUserLabel"></span>)</h2>
+      <button class="logout-btn" onclick="logout()">Çıkış</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <form class="chat-form" id="chatForm">
+      <input type="text" id="messageInput" placeholder="7-C grubuna mesaj yaz..." autocomplete="off" required />
+      <button type="submit">Gönder</button>
+    </form>
+  </div>
 
-const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
-const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+  <script>
+    let mode = 'login';
+    let currentUser = localStorage.getItem('chat_user') || null;
+    let pollTimer = null;
 
-// Redis REST API Yardımcı Fonksiyonu
-async function redis(command, ...args) {
-  if (!UPSTASH_URL || !UPSTASH_TOKEN) {
-    return null;
-  }
-  try {
-    const res = await fetch(`${UPSTASH_URL}/${command}/${args.map(encodeURIComponent).join('/')}`, {
-      headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` }
+    function switchMode(newMode) {
+      mode = newMode;
+      document.getElementById('loginTab').classList.toggle('active', mode === 'login');
+      document.getElementById('registerTab').classList.toggle('active', mode === 'register');
+      document.getElementById('authBtn').textContent = mode === 'login' ? 'Giriş Yap' : 'Kayıt Ol';
+      document.getElementById('authStatus').textContent = '';
+    }
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const statusEl = document.getElementById('authStatus');
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+
+      const endpoint = mode === 'login' ? '/api/login' : '/api/register';
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          statusEl.textContent = data.error || 'İşlem başarısız.';
+          statusEl.classList.add('error');
+          return;
+        }
+
+        if (mode === 'register') {
+          statusEl.textContent = data.message || 'Kayıt tamam, giriş yapabilirsin.';
+          statusEl.classList.add('success');
+          switchMode('login');
+          document.getElementById('password').value = '';
+        } else {
+          currentUser = data.username;
+          localStorage.setItem('chat_user', currentUser);
+          openChat();
+        }
+      } catch {
+        statusEl.textContent = 'Sunucuya ulaşılamadı.';
+        statusEl.classList.add('error');
+      }
     });
-    const data = await res.json();
-    return data.result;
-  } catch (e) {
-    console.error("Redis Hatası:", e);
-    return null;
-  }
-}
 
-// 1. ADMIN GİRİŞ
-app.post('/api/login', (req, res) => {
-  const { password } = req.body;
-  if (password === ADMIN_PASS) {
-    return res.json({ success: true });
-  }
-  return res.status(401).json({ error: 'Hatalı şifre' });
-});
-
-// 2. LİNKLERİ GETİR
-app.get('/api/links', async (req, res) => {
-  try {
-    const data = await redis('GET', 'links');
-    if (data !== null) {
-      return res.json(JSON.parse(data || '[]'));
-    }
-  } catch (e) {}
-  res.json(fallbackLinks);
-});
-
-// 3. YENİ LİNK OLUŞTUR
-app.post('/api/links/create', async (req, res) => {
-  try {
-    const code = Math.random().toString(36).substring(2, 8);
-    const newLink = { code, created_at: new Date().toLocaleString('tr-TR') };
-
-    // Önce Redis'e yazmayı dene
-    const data = await redis('GET', 'links');
-    let links = data ? JSON.parse(data) : fallbackLinks;
-    links.push(newLink);
-    fallbackLinks = links;
-
-    await redis('SET', 'links', JSON.stringify(links));
-
-    return res.json(newLink);
-  } catch (err) {
-    return res.status(500).json({ error: 'Link oluşturma hatası' });
-  }
-});
-
-// 4. LİNK SİL
-app.delete('/api/links/:code', async (req, res) => {
-  try {
-    const { code } = req.params;
-    
-    const data = await redis('GET', 'links');
-    let links = data ? JSON.parse(data) : fallbackLinks;
-
-    links = links.filter(l => l.code !== code);
-    fallbackLinks = links;
-
-    await redis('SET', 'links', JSON.stringify(links));
-
-    return res.json({ success: true });
-  } catch (err) {
-    return res.status(500).json({ error: 'Silme hatası' });
-  }
-});
-
-// 5. MESAJLARI GETİR
-app.get('/api/messages', async (req, res) => {
-  try {
-    const data = await redis('GET', 'messages');
-    if (data !== null) {
-      return res.json(JSON.parse(data || '[]'));
-    }
-  } catch (e) {}
-  res.json(fallbackMessages);
-});
-
-// 6. MESAJ GÖNDER (/m/:code)
-app.post('/api/messages/:code', async (req, res) => {
-  try {
-    const { code } = req.params;
-    const { message } = req.body;
-    
-    if (!message) {
-      return res.status(400).json({ error: 'Mesaj boş olamaz' });
+    function openChat() {
+      document.getElementById('authCard').style.display = 'none';
+      document.getElementById('chatWrap').style.display = 'flex';
+      document.getElementById('currentUserLabel').textContent = currentUser;
+      loadMessages();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(loadMessages, 3000);
     }
 
-    const data = await redis('GET', 'messages');
-    let messages = data ? JSON.parse(data) : fallbackMessages;
+    function logout() {
+      localStorage.removeItem('chat_user');
+      currentUser = null;
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById('chatWrap').style.display = 'none';
+      document.getElementById('authCard').style.display = 'block';
+    }
 
-    const newMsg = {
-      code,
-      message,
-      created_at: new Date().toLocaleString('tr-TR')
-    };
+    async function loadMessages() {
+      try {
+        const res = await fetch('/api/messages');
+        const list = await res.json();
+        const box = document.getElementById('messages');
+        const wasAtBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 60;
 
-    messages.push(newMsg);
-    fallbackMessages = messages;
+        box.innerHTML = '';
+        list.forEach(m => {
+          const div = document.createElement('div');
+          div.className = 'msg' + (m.username === currentUser ? ' mine' : '');
 
-    await redis('SET', 'messages', JSON.stringify(messages));
+          const meta = document.createElement('div');
+          meta.className = 'msg-meta';
+          meta.textContent = `${m.username} • ${m.created_at || ''}`;
 
-    return res.json({ success: true, ok: true });
-  } catch (err) {
-    return res.status(500).json({ error: 'Mesaj hatası' });
-  }
-});
+          const text = document.createElement('div');
+          text.textContent = m.text;
 
-// 7. MESAJ SAYFASI YÖNLENDİRMESİ (/m/:code)
-app.get('/m/:code', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'message.html'));
-});
+          div.appendChild(meta);
+          div.appendChild(text);
+          box.appendChild(div);
+        });
 
-// Local ve Vercel Port Ayarı
-const PORT = process.env.PORT || 3000;
-if (process.env.NODE_ENV !== 'production') {
-  app.listen(PORT, () => {
-    console.log(`\n========================================`);
-    console.log(` SİTE AKTİF: http://localhost:${PORT}`);
-    console.log(` ADMIN ŞİFRESİ: ${ADMIN_PASS}`);
-    console.log(`========================================\n`);
-  });
-}
+        if (wasAtBottom) box.scrollTop = box.scrollHeight;
+      } catch (e) {}
+    }
 
-module.exports = app;
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      try {
+        await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: currentUser, text })
+        });
+        loadMessages();
+      } catch (e) {}
+    });
+
+    if (currentUser) {
+      openChat();
+    }
+  </script>
+</body>
+</html>
