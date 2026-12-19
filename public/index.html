@@ -1,171 +1,182 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Paneli</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7-C Grubu</title>
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { background-color: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
-    .container { max-width: 900px; margin: 0 auto; }
-    h1, h2 { color: #38bdf8; }
-    
-    .card { background-color: #1e293b; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-    
-    button { background-color: #0284c7; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
-    button:hover { background-color: #0369a1; }
-    
-    .btn-red { background-color: #ef4444; margin-left: 8px; }
-    .btn-red:hover { background-color: #dc2626; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #1e293b; width: 100%; max-width: 400px; padding: 28px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .card h1 { text-align: center; font-size: 20px; margin-bottom: 18px; color: #60a5fa; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+    .tab { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #334155; color: #cbd5e1; cursor: pointer; font-weight: 600; }
+    .tab.active { background: #3b82f6; color: #fff; }
+    input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #475569; border-radius: 8px; background: #0f172a; color: #fff; outline: none; }
+    input:focus { border-color: #3b82f6; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #2563eb; }
+    .status { margin-top: 12px; font-size: 14px; text-align: center; min-height: 20px; }
+    .error { color: #f87171; }
+    .success { color: #4ade80; }
 
-    .link-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background-color: #334155; border-radius: 6px; margin-bottom: 8px; }
-    .link-url { font-family: monospace; color: #7dd3fc; font-size: 14px; word-break: break-all; }
-
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #334155; }
-    th { background-color: #334155; color: #94a3b8; font-size: 14px; }
-    
-    #loginDiv { max-width: 400px; margin: 100px auto; text-align: center; }
-    input[type="password"] { width: 100%; padding: 10px; margin-bottom: 12px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; }
+    .chat-wrap { display: none; width: 100%; max-width: 680px; height: 92vh; background: #1e293b; border-radius: 14px; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .chat-header { padding: 14px 18px; background: #0f172a; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .chat-header h2 { font-size: 16px; }
+    .logout-btn { background: #ef4444; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 12px; background: #334155; align-self: flex-start; word-break: break-word; }
+    .msg.mine { background: #2563eb; align-self: flex-end; }
+    .msg-meta { font-size: 11px; color: #cbd5e1; margin-bottom: 4px; display: flex; gap: 8px; justify-content: space-between; }
+    .chat-form { display: flex; gap: 8px; padding: 12px; background: #0f172a; border-top: 1px solid #334155; }
+    .chat-form input { margin-bottom: 0; flex: 1; }
+    .chat-form button { padding: 0 18px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
   </style>
 </head>
 <body>
 
-  <div class="container">
-    
-    <!-- GİRİŞ EKRANI -->
-    <div id="loginDiv" class="card">
-      <h2>Admin Girişi</h2>
-      <input type="password" id="passInput" placeholder="Admin Şifresi">
-      <button onclick="login()">Giriş Yap</button>
-      <p id="loginErr" style="color:#ef4444; display:none; margin-top:10px;">Hatalı Şifre!</p>
+  <div class="card" id="authCard">
+    <h1>7-C Sınıf Grubu</h1>
+    <div class="tabs">
+      <button class="tab active" id="loginTab" onclick="switchMode('login')">Giriş Yap</button>
+      <button class="tab" id="registerTab" onclick="switchMode('register')">Kayıt Ol</button>
     </div>
+    <form id="authForm">
+      <input type="text" id="username" placeholder="Kullanıcı adı" required />
+      <input type="password" id="password" placeholder="Şifre" required />
+      <button class="btn" type="submit" id="authBtn">Giriş Yap</button>
+    </form>
+    <div class="status" id="authStatus"></div>
+  </div>
 
-    <!-- PANEL EKRANI -->
-    <div id="panelDiv" style="display: none;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h1>Yönlendirme & Mesaj Paneli</h1>
-        <button onclick="createLink()">+ Yeni Link Oluştur</button>
-      </div>
-
-      <!-- LİNKLER -->
-      <div class="card">
-        <h2>Aktif Linkler</h2>
-        <div id="linksList">Yükleniyor...</div>
-      </div>
-
-      <!-- GELEN MESAJLAR -->
-      <div class="card">
-        <h2>Gelen Mesajlar</h2>
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 120px;">Kod</th>
-              <th>Mesaj</th>
-              <th style="width: 160px;">Tarih</th>
-            </tr>
-          </thead>
-          <tbody id="msgsList">
-            <tr><td colspan="3" style="text-align:center;">Yükleniyor...</td></tr>
-          </tbody>
-        </table>
-      </div>
+  <div class="chat-wrap" id="chatWrap">
+    <div class="chat-header">
+      <h2>7-C Grubu (<span id="currentUserLabel"></span>)</h2>
+      <button class="logout-btn" onclick="logout()">Çıkış</button>
     </div>
-
+    <div class="messages" id="messages"></div>
+    <form class="chat-form" id="chatForm">
+      <input type="text" id="messageInput" placeholder="7-C grubuna mesaj yaz..." autocomplete="off" required />
+      <button type="submit">Gönder</button>
+    </form>
   </div>
 
   <script>
-    function escapeHtml(text) {
-      if (!text) return '';
-      return text
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    let mode = 'login';
+    let currentUser = localStorage.getItem('chat_user') || null;
+    let pollTimer = null;
+
+    function switchMode(newMode) {
+      mode = newMode;
+      document.getElementById('loginTab').classList.toggle('active', mode === 'login');
+      document.getElementById('registerTab').classList.toggle('active', mode === 'register');
+      document.getElementById('authBtn').textContent = mode === 'login' ? 'Giriş Yap' : 'Kayıt Ol';
+      document.getElementById('authStatus').textContent = '';
     }
 
-    async function login() {
-      const pass = document.getElementById('passInput').value;
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pass })
-      });
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const statusEl = document.getElementById('authStatus');
+      statusEl.textContent = '';
+      statusEl.className = 'status';
 
-      if (res.ok) {
-        document.getElementById('loginDiv').style.display = 'none';
-        document.getElementById('panelDiv').style.display = 'block';
-        loadData();
-      } else {
-        document.getElementById('loginErr').style.display = 'block';
-      }
-    }
-
-    async function createLink() {
-      const res = await fetch('/api/links/create', { method: 'POST' });
-      const data = await res.json();
-      if (data.code) {
-        loadData();
-      } else {
-        alert('Link oluşturulamadı!');
-      }
-    }
-
-    async function deleteLink(code) {
-      if (!confirm(`${code} kodlu linki silmek istediğinize emin misiniz?`)) return;
-      
-      const res = await fetch(`/api/links/${code}`, { method: 'DELETE' });
-      if (res.ok) {
-        loadData();
-      } else {
-        alert('Link silinirken bir hata oluştu.');
-      }
-    }
-
-    async function loadData() {
+      const endpoint = mode === 'login' ? '/api/login' : '/api/register';
       try {
-        // Linkleri Yükle
-        const resL = await fetch('/api/links');
-        const links = await resL.json();
-        const linksDiv = document.getElementById('linksList');
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
 
-        if (!Array.isArray(links) || links.length === 0) {
-          linksDiv.innerHTML = '<p style="color:#94a3b8;">Henüz hiç link yok. Yukarıdaki butonla oluşturabilirsiniz.</p>';
-        } else {
-          linksDiv.innerHTML = links.map(l => {
-            const fullUrl = location.origin + '/m/' + l.code;
-            return `
-              <div class="link-row">
-                <span class="link-url">${fullUrl}</span>
-                <div>
-                  <button onclick="navigator.clipboard.writeText('${fullUrl}'); alert('Link kopyalandı!')">Kopyala</button>
-                  <button class="btn-red" onclick="deleteLink('${l.code}')">Sil</button>
-                </div>
-              </div>
-            `;
-          }).join('');
+        if (!res.ok) {
+          statusEl.textContent = data.error || 'İşlem başarısız.';
+          statusEl.classList.add('error');
+          return;
         }
 
-        // Mesajları Yükle
-        const resM = await fetch('/api/messages');
-        const msgs = await resM.json();
-        const msgsTbody = document.getElementById('msgsList');
-
-        if (!Array.isArray(msgs) || msgs.length === 0) {
-          msgsTbody.innerHTML = '<tr><td colspan="3" style="color:#94a3b8; text-align:center;">Henüz mesaj yok.</td></tr>';
+        if (mode === 'register') {
+          statusEl.textContent = data.message || 'Kayıt tamam, giriş yapabilirsin.';
+          statusEl.classList.add('success');
+          switchMode('login');
+          document.getElementById('password').value = '';
         } else {
-          msgsTbody.innerHTML = msgs.map(m => `
-            <tr>
-              <td><b style="color:#38bdf8;">/m/${m.code}</b></td>
-              <td style="word-break: break-word;">${escapeHtml(m.message)}</td>
-              <td style="color:#94a3b8; font-size:13px;">${m.created_at}</td>
-            </tr>
-          `).join('');
+          currentUser = data.username;
+          localStorage.setItem('chat_user', currentUser);
+          openChat();
         }
-      } catch(e) {
-        console.error('Veri yüklenirken hata oluştu:', e);
+      } catch {
+        statusEl.textContent = 'Sunucuya ulaşılamadı.';
+        statusEl.classList.add('error');
       }
+    });
+
+    function openChat() {
+      document.getElementById('authCard').style.display = 'none';
+      document.getElementById('chatWrap').style.display = 'flex';
+      document.getElementById('currentUserLabel').textContent = currentUser;
+      loadMessages();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(loadMessages, 3000);
+    }
+
+    function logout() {
+      localStorage.removeItem('chat_user');
+      currentUser = null;
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById('chatWrap').style.display = 'none';
+      document.getElementById('authCard').style.display = 'block';
+    }
+
+    async function loadMessages() {
+      try {
+        const res = await fetch('/api/messages');
+        const list = await res.json();
+        const box = document.getElementById('messages');
+        const wasAtBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 60;
+
+        box.innerHTML = '';
+        list.forEach(m => {
+          const div = document.createElement('div');
+          div.className = 'msg' + (m.username === currentUser ? ' mine' : '');
+
+          const meta = document.createElement('div');
+          meta.className = 'msg-meta';
+          meta.textContent = `${m.username} • ${m.created_at || ''}`;
+
+          const text = document.createElement('div');
+          text.textContent = m.text;
+
+          div.appendChild(meta);
+          div.appendChild(text);
+          box.appendChild(div);
+        });
+
+        if (wasAtBottom) box.scrollTop = box.scrollHeight;
+      } catch (e) {}
+    }
+
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      try {
+        await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: currentUser, text })
+        });
+        loadMessages();
+      } catch (e) {}
+    });
+
+    if (currentUser) {
+      openChat();
     }
   </script>
 </body>
